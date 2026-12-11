@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gains</string>
+    <string name="channel_workout">Workout in progress</string>
+    <string name="channel_workout_description">The card for the current exercise on the lock screen.</string>
+    <string name="minus">−</string>
+    <string name="plus">+</string>
+    <string name="end">End</string>
+</resources>

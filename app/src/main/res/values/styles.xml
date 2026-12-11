@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Gains" parent="android:Theme.Material.NoActionBar" />
+
+    <!-- Root of the dotted Gains.* styles below. -->
+    <style name="Gains" />
+
+    <!-- Lock-screen card controls. Colours are explicit so the card reads the same on any OEM theme. -->
+    <style name="Gains.CardButton">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
+
+    <style name="Gains.CardButton.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Gains.CardButton.Quiet">
+        <item name="android:background">@drawable/bg_button_quiet</item>
+        <item name="android:textColor">@color/quiet_text</item>
+    </style>
+
+    <style name="Gains.CardButton.Step">
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:background">@drawable/bg_button_quiet</item>
+        <item name="android:textColor">@color/quiet_text</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="Gains.CardValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+</resources>
