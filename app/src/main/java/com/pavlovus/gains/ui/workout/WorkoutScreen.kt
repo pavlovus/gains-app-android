@@ -19,6 +19,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +97,7 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
     var confirmEnd by remember { mutableStateOf(false) }
     var editingWeight by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(openSwitch) {
         if (openSwitch && engine.state.value?.switchOptions == null) engine.openSwitch(Surface.APP)
@@ -105,7 +110,18 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
         if (!ending) LaunchedEffect(Unit) { onBack() }
         return
     }
-    fun dispatch(action: WorkoutAction) = engine.dispatch(action, Surface.APP)
+    fun dispatch(action: WorkoutAction) {
+        val logged = (action as? WorkoutAction.Log)?.let { w.draft }
+        engine.dispatch(action, Surface.APP)
+        // The standard Material pattern for a reversible action: confirm it, offer Undo for a few seconds.
+        if (logged != null) {
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val result = snackbar.showSnackbar("Logged ${logged.label()}", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) engine.dispatch(WorkoutAction.UndoLast, Surface.APP)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -113,6 +129,7 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
                 TextButton(onClick = { confirmEnd = true }) { Text("End") }
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         WorkoutContent(
             w = w,
