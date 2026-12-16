@@ -1,5 +1,13 @@
 package com.pavlovus.gains.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +100,19 @@ fun Stepper(
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            // Rolls up when the number grows and down when it shrinks, so the direction of a tap is visible.
+            AnimatedContent(
+                targetState = value,
+                transitionSpec = {
+                    val up = (targetState.toDoubleOrNull() ?: 0.0) >= (initialState.toDoubleOrNull() ?: 0.0)
+                    val enter = slideInVertically(tween(180)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(180))
+                    val exit = slideOutVertically(tween(180)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120))
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
+                label = "stepper value",
+            ) { shown ->
+                Text(shown, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
             Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(56.dp).semantics { contentDescription = increaseLabel }) {

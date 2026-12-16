@@ -1,5 +1,31 @@
 package com.pavlovus.gains.ui.workout
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -184,10 +210,24 @@ fun WorkoutContent(
         modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        w.notice?.let {
-            Text(it, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
+        WorkoutProgress(w)
+        // Remember the last notice so it can fade out with its text instead of vanishing mid-animation.
+        var lastNotice by remember { mutableStateOf(w.notice) }
+        SideEffect { if (w.notice != null) lastNotice = w.notice }
+        AnimatedVisibility(
+            visible = w.notice != null,
+            enter = expandVertically(tween(220)) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+        ) {
+            Text(w.notice ?: lastNotice.orEmpty(), color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
         }
-        Text(CardText.title(w, ctx), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        AnimatedContent(
+            targetState = CardText.title(w, ctx),
+            transitionSpec = { (slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))) togetherWith fadeOut(tween(120)) },
+            label = "exercise title",
+        ) { title ->
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        }
         CardText.hint(w, ctx, nowMillis)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -217,10 +257,7 @@ fun WorkoutContent(
                     increaseLabel = "One rep more",
                 )
             }
-            Button(
-                onClick = { onAction(WorkoutAction.Log(System.currentTimeMillis(), Surface.APP)) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text(CardText.logButton(w), style = MaterialTheme.typography.titleMedium) }
+            LogButton(w, onLog = { onAction(WorkoutAction.Log(System.currentTimeMillis(), Surface.APP)) })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpenSwitch, modifier = Modifier.weight(1f)) { Text("Switch exercise") }
                 OutlinedButton(
@@ -248,17 +285,70 @@ fun WorkoutContent(
 private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
     val logged = w.currentItem.logged
     if (logged.isEmpty()) return
-    Text(
-        "Today  " + logged.joinToString("  ") { "✓ " + SetValues(it.weightKg, it.reps).label() },
-        color = GainsColors.Done,
-        fontWeight = FontWeight.SemiBold,
-    )
+    AnimatedContent(
+        targetState = "Today  " + logged.joinToString("  ") { "✓ " + SetValues(it.weightKg, it.reps).label() },
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+        label = "today's sets",
+    ) { text ->
+        Text(text, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
+    }
     val last = logged.last()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Reps left in the tank? (optional)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 14.dp, end = 4.dp))
         listOf(0 to "0", 1 to "1", 2 to "2", 3 to "3+").forEach { (value, label) ->
             FilterChip(selected = last.rir == value, onClick = { onRir(if (last.rir == value) null else value) }, label = { Text(label) })
         }
+    }
+}
+
+/** Sets done out of sets planned, across the whole workout. */
+@Composable
+private fun WorkoutProgress(w: ActiveWorkout) {
+    val done = w.items.sumOf { if (it.replacedBy != null) it.logged.size else minOf(it.logged.size, it.plannedSets) }
+    val planned = w.items.sumOf { if (it.replacedBy != null) it.logged.size else it.plannedSets }.coerceAtLeast(1)
+    val progress by animateFloatAsState(done.toFloat() / planned, tween(400), label = "workout progress")
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            color = if (w.isComplete) GainsColors.Done else GainsColors.Accent,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            drawStopIndicator = {},
+        )
+        Text("$done of $planned sets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The main action. It dips slightly while pressed and flashes the "done" colour when a set lands, so the
+ * tap is confirmed even without reading the text (the confirmation gap behind PR4).
+ */
+@Composable
+private fun LogButton(w: ActiveWorkout, onLog: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "log press")
+    val loggedCount = w.items.sumOf { it.logged.size }
+    val flash = remember { Animatable(0f) }
+    var previous by remember { mutableIntStateOf(loggedCount) }
+    LaunchedEffect(loggedCount) {
+        if (loggedCount > previous) {
+            flash.snapTo(1f)
+            flash.animateTo(0f, tween(700))
+        }
+        previous = loggedCount
+    }
+    Button(
+        onClick = onLog,
+        interactionSource = interaction,
+        colors = ButtonDefaults.buttonColors(containerColor = lerp(GainsColors.Accent, GainsColors.Done, flash.value)),
+        modifier = Modifier.fillMaxWidth().height(64.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        AnimatedContent(
+            targetState = CardText.logButton(w),
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+            label = "log label",
+        ) { label -> Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -274,9 +364,19 @@ private fun PlanOverview(ctx: WorkoutContext, w: ActiveWorkout) {
                     i == w.current -> "now · ${item.logged.size}/${item.plannedSets}"
                     else -> "${item.logged.size}/${item.plannedSets} sets"
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                val statusColor by animateColorAsState(
+                    if (item.isDone) GainsColors.Done else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tween(300),
+                    label = "status colour",
+                )
+                val rowColor by animateColorAsState(
+                    if (i == w.current && !w.isComplete) GainsColors.Accent.copy(alpha = 0.12f) else Color.Transparent,
+                    tween(300),
+                    label = "current row",
+                )
+                Row(Modifier.fillMaxWidth().background(rowColor).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(name, modifier = Modifier.weight(1f), fontWeight = if (i == w.current) FontWeight.SemiBold else FontWeight.Normal)
-                    Text(status, color = if (item.isDone) GainsColors.Done else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(status, color = statusColor)
                 }
                 if (i < w.items.lastIndex) HorizontalDivider()
             }
