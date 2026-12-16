@@ -37,6 +37,7 @@ import androidx.core.content.FileProvider
 import com.pavlovus.gains.AppContainer
 import com.pavlovus.gains.data.PlanWithItems
 import com.pavlovus.gains.ui.GainsColors
+import com.pavlovus.gains.ui.GainsLogo
 import com.pavlovus.gains.ui.GainsTopBar
 import com.pavlovus.gains.ui.SectionTitle
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,7 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            GainsTopBar("Gains") {
+            GainsTopBar("Gains", leading = { GainsLogo() }) {
                 Text(participant.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 16.dp))
             }
         },
