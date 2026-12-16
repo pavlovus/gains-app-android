@@ -2,7 +2,18 @@ package com.pavlovus.gains.ui.home
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,9 +92,12 @@ fun HomeScreen(
                         colors = CardDefaults.cardColors(containerColor = GainsColors.Accent),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Workout in progress", fontWeight = FontWeight.SemiBold)
-                            Text("${workout.planName} · the card is on your lock screen")
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LiveDot()
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text("Workout in progress", fontWeight = FontWeight.SemiBold)
+                                Text("${workout.planName} · the card is on your lock screen")
+                            }
                         }
                     }
                 }
@@ -110,7 +124,11 @@ fun HomeScreen(
                 }
             }
             items(plans, key = { it.plan.id }) { plan ->
-                PlanRow(container, plan, canStart = active == null, onEdit = { onEditPlan(plan.plan.id) }, onStart = { onStartPlan(plan.plan.id) })
+                PlanRow(
+                    container, plan, canStart = active == null,
+                    onEdit = { onEditPlan(plan.plan.id) }, onStart = { onStartPlan(plan.plan.id) },
+                    modifier = Modifier.animateItem(),
+                )
             }
             item {
                 OutlinedButton(onClick = { onEditPlan(0) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -141,17 +159,43 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PlanRow(container: AppContainer, plan: PlanWithItems, canStart: Boolean, onEdit: () -> Unit, onStart: () -> Unit) {
+private fun PlanRow(
+    container: AppContainer,
+    plan: PlanWithItems,
+    canStart: Boolean,
+    onEdit: () -> Unit,
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val names = plan.items.sortedBy { it.position }.joinToString(" · ") { container.engine.context.exercise(it.exerciseId).name }
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onEdit)) {
+    val sets = plan.items.sumOf { it.sets }
+    Card(onClick = onEdit, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(plan.plan.name, fontWeight = FontWeight.SemiBold)
-                Text(names, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(
+                    "${plan.items.size} exercises · $sets sets",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(names, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Button(onClick = onStart, enabled = canStart && plan.items.isNotEmpty()) { Text("Start") }
         }
     }
+}
+
+/** A softly pulsing dot: the workout is live on the lock screen. */
+@Composable
+private fun LiveDot() {
+    val pulse = rememberInfiniteTransition(label = "live")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "live alpha",
+    )
+    Box(Modifier.size(10.dp).graphicsLayer { this.alpha = alpha }.background(Color.White, CircleShape))
 }
 
 /** Writes the export to the cache and hands it to the share sheet; nothing is uploaded by the app itself. */
