@@ -7,6 +7,7 @@ import com.pavlovus.gains.data.EventLogger
 import com.pavlovus.gains.data.Exporter
 import com.pavlovus.gains.data.GainsDatabase
 import com.pavlovus.gains.data.ParticipantStore
+import com.pavlovus.gains.data.RoomWorkoutStorage
 import com.pavlovus.gains.data.WorkoutEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ class AppContainer(app: Application) {
     val participant = ParticipantStore(app)
     private val keyguard = app.getSystemService(KeyguardManager::class.java)
     val events = EventLogger(db.events(), scope, isLocked = { keyguard.isKeyguardLocked })
-    val engine = WorkoutEngine(db, ActiveWorkoutStore(app.filesDir), events)
+    val engine = WorkoutEngine(RoomWorkoutStorage(db), ActiveWorkoutStore(app.filesDir), events)
     val exporter = Exporter(db, participant, BuildConfig.VERSION_NAME)
 }
 

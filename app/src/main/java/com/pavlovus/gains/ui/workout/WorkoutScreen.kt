@@ -69,10 +69,11 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
         if (openSwitch && engine.state.value?.switchOptions == null) engine.openSwitch(Surface.APP)
     }
 
+    var ending by remember { mutableStateOf(false) }
     val w = workout
     if (w == null) {
-        // Ended from the lock screen while this screen was open.
-        LaunchedEffect(Unit) { onBack() }
+        // Ended from the lock screen while this screen was open. When ending from here, onEnded navigates.
+        if (!ending) LaunchedEffect(Unit) { onBack() }
         return
     }
     fun dispatch(action: WorkoutAction) = engine.dispatch(action, Surface.APP)
@@ -201,6 +202,7 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
             confirmButton = {
                 TextButton(onClick = {
                     confirmEnd = false
+                    ending = true
                     scope.launch { onEnded(engine.end(Surface.APP)) }
                 }) { Text("End") }
             },

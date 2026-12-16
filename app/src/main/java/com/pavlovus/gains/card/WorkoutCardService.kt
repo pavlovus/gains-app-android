@@ -102,9 +102,10 @@ class WorkoutCardService : LifecycleService() {
             CardCommand.CancelSwitch -> engine.dispatch(WorkoutAction.CancelSwitch, Surface.CARD)
             is CardCommand.Pick -> engine.state.value?.switchOptions?.getOrNull(command.index)
                 ?.let { engine.dispatch(WorkoutAction.SwitchTo(it), Surface.CARD) }
-            CardCommand.End -> lifecycleScope.launch {
+            // App scope, not lifecycleScope: ending stops this service, which would cancel its own scope.
+            CardCommand.End -> container.scope.launch {
                 val sessionId = engine.end(Surface.CARD)
-                if (sessionId != null) askForAnswers(sessionId)
+                if (sessionId != null) askForAnswers(applicationContext, sessionId)
             }
         }
     }
@@ -130,23 +131,23 @@ class WorkoutCardService : LifecycleService() {
     }
 
     /** A workout ended from the lock screen still owes the three questions; this leads back to them. */
-    private fun askForAnswers(sessionId: Long) {
+    private fun askForAnswers(context: Context, sessionId: Long) {
         val open = PendingIntent.getActivity(
-            this,
+            context,
             sessionId.toInt(),
-            Intent(this, MainActivity::class.java)
+            Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_QUESTIONS)
                 .putExtra(MainActivity.EXTRA_SESSION_ID, sessionId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(this, CardChannels.DONE)
+        val notification = NotificationCompat.Builder(context, CardChannels.DONE)
             .setSmallIcon(R.drawable.ic_stat_gains)
             .setContentTitle("Workout saved ✓")
             .setContentText("Three quick questions about this workout")
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        getSystemService(NotificationManager::class.java).notify(QUESTIONS_NOTIFICATION_ID, notification)
+        context.getSystemService(NotificationManager::class.java).notify(QUESTIONS_NOTIFICATION_ID, notification)
     }
 
     companion object {

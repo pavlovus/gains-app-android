@@ -13,8 +13,8 @@ class EventLogger(
     private val scope: CoroutineScope,
     private val isLocked: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
-    fun log(type: String, surface: Surface? = null, detail: String? = null, workoutStartedAtMillis: Long? = null) {
+) : EventSink {
+    override fun log(type: String, surface: Surface?, detail: String?, workoutStartedAtMillis: Long?) {
         val event = EventEntity(
             atMillis = clock(),
             type = type,

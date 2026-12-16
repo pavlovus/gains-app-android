@@ -10,12 +10,12 @@ import java.io.File
  * Keeps the running workout on disk after every change, so a set logged from the lock screen survives
  * the system killing the app between sets. Finished workouts move to the database.
  */
-class ActiveWorkoutStore(dir: File) {
+class ActiveWorkoutStore(dir: File) : ActiveWorkoutPersistence {
 
     private val file = AtomicFile(File(dir, "active_workout.json"))
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun load(): ActiveWorkout? = runCatching {
+    override fun load(): ActiveWorkout? = runCatching {
         if (!file.baseFile.exists()) return null
         json.decodeFromString<ActiveWorkout>(file.readFully().decodeToString())
     }.onFailure {
@@ -24,7 +24,7 @@ class ActiveWorkoutStore(dir: File) {
         file.delete()
     }.getOrNull()
 
-    fun save(workout: ActiveWorkout) {
+    override fun save(workout: ActiveWorkout) {
         val out = file.startWrite()
         try {
             out.write(json.encodeToString(ActiveWorkout.serializer(), workout).encodeToByteArray())
@@ -35,7 +35,7 @@ class ActiveWorkoutStore(dir: File) {
         }
     }
 
-    fun clear() = file.delete()
+    override fun clear() = file.delete()
 
     private companion object {
         const val TAG = "ActiveWorkoutStore"

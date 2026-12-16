@@ -15,18 +15,20 @@ import com.pavlovus.gains.domain.WorkoutAction
 import com.pavlovus.gains.domain.WorkoutContext
 import com.pavlovus.gains.domain.WorkoutItem
 import com.pavlovus.gains.domain.WorkoutReducer
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * The one place a workout changes. The lock-screen service and the app screens both call [dispatch],
  * every change is saved to disk at once, and both observe [state].
  */
 class WorkoutEngine(
-    private val db: GainsDatabase,
-    private val store: ActiveWorkoutStore,
-    private val events: EventLogger,
+    private val storage: WorkoutStorage,
+    private val store: ActiveWorkoutPersistence,
+    private val events: EventSink,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
@@ -47,14 +49,13 @@ class WorkoutEngine(
 
     /** Reloads custom exercises and history; call before anything that reads them after a change. */
     suspend fun refresh() {
-        val custom = db.exercises().custom().map { it.toDomain() }
-        catalogue = (ExerciseLibrary.all + custom).associateBy { it.id }
-        history = History.from(db.sessions().history())
+        catalogue = (ExerciseLibrary.all + storage.customExercises()).associateBy { it.id }
+        history = History.from(storage.historyRows())
     }
 
     suspend fun start(planId: Long, readiness: Readiness): ActiveWorkout {
         refresh()
-        val plan = requireNotNull(db.plans().get(planId)) { "No plan $planId" }
+        val plan = requireNotNull(storage.plan(planId)) { "No plan $planId" }
         val items = plan.items.sortedBy { it.position }.map {
             WorkoutItem(it.exerciseId, it.sets, it.startWeightKg, it.startReps)
         }
@@ -85,11 +86,17 @@ class WorkoutEngine(
         dispatch(WorkoutAction.OpenSwitch(WorkoutReducer.switchOptions(current, exercises(), context)), surface)
     }
 
-    /** Saves the workout as a session. Returns its id, or null when nothing was logged. */
-    suspend fun end(surface: Surface): Long? {
+    /**
+     * Saves the workout as a session. Returns its id, or null when nothing was logged.
+     *
+     * Runs to the end even if the caller is cancelled. Both callers are torn down by the very change this
+     * makes: the workout screen leaves when the state turns null, and the card service stops itself. A
+     * cancelled save used to land in the failure branch and put the workout back, so it never ended.
+     */
+    suspend fun end(surface: Surface): Long? = withContext(NonCancellable) {
         // Freeze the workout first so a late tap on the card cannot add a set that would not be saved.
         val workout = synchronized(lock) {
-            val current = _state.value ?: return null
+            val current = _state.value ?: return@withContext null
             _state.value = null
             current
         }
@@ -97,12 +104,12 @@ class WorkoutEngine(
         val id = try {
             persist(workout)
         } catch (e: Exception) {
-            // Put it back rather than lose the sets; the file still holds them too.
+            // A real failure, such as a full disk: put the workout back rather than lose its sets.
             synchronized(lock) { _state.value = workout }
             throw e
         }
         store.clear()
-        return id
+        id
     }
 
     private suspend fun persist(workout: ActiveWorkout): Long? {
@@ -122,7 +129,7 @@ class WorkoutEngine(
             startedAtMillis = workout.startedAtMillis,
             endedAtMillis = clock(),
         )
-        val id = db.sessions().save(session, sets)
+        val id = storage.saveSession(session, sets)
         refresh()
         return id
     }
