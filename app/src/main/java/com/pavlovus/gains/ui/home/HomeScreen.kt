@@ -1,0 +1,173 @@
+package com.pavlovus.gains.ui.home
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.pavlovus.gains.AppContainer
+import com.pavlovus.gains.data.PlanWithItems
+import com.pavlovus.gains.ui.GainsColors
+import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.SectionTitle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HomeScreen(
+    container: AppContainer,
+    onEditPlan: (Long) -> Unit,
+    onStartPlan: (Long) -> Unit,
+    onOpenWorkout: () -> Unit,
+    onAnswer: (Long) -> Unit,
+    onHistory: () -> Unit,
+    onSetup: () -> Unit,
+) {
+    val plans by container.db.plans().observeAll().collectAsState(initial = emptyList())
+    val active by container.engine.state.collectAsState()
+    val latest by container.db.sessions().observeLatest().collectAsState(initial = null)
+    val participant by container.participant.participantId.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            GainsTopBar("Gains") {
+                Text(participant.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 16.dp))
+            }
+        },
+    ) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            active?.let { workout ->
+                item {
+                    Card(
+                        onClick = onOpenWorkout,
+                        colors = CardDefaults.cardColors(containerColor = GainsColors.Accent),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Workout in progress", fontWeight = FontWeight.SemiBold)
+                            Text("${workout.planName} · the card is on your lock screen")
+                        }
+                    }
+                }
+            }
+            latest?.takeIf { it.seq == null && active == null }?.let { session ->
+                item {
+                    Card(onClick = { onAnswer(session.id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Three quick questions", fontWeight = FontWeight.SemiBold)
+                            Text("About your last workout, ${session.planName}. Takes a minute.")
+                        }
+                    }
+                }
+            }
+
+            item { SectionTitle("Your workouts") }
+            if (plans.isEmpty()) {
+                item {
+                    Text(
+                        "No workouts yet. Add the exercises you will do in your next session; " +
+                            "the app remembers the weights from then on.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(plans, key = { it.plan.id }) { plan ->
+                PlanRow(container, plan, canStart = active == null, onEdit = { onEditPlan(plan.plan.id) }, onStart = { onStartPlan(plan.plan.id) })
+            }
+            item {
+                OutlinedButton(onClick = { onEditPlan(0) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text("+ New workout")
+                }
+            }
+
+            item { SectionTitle("More") }
+            item {
+                Column {
+                    TextButton(onClick = onHistory) { Text("History") }
+                    TextButton(onClick = onSetup) { Text("Lock-screen setup") }
+                    TextButton(
+                        enabled = !exporting,
+                        onClick = {
+                            exporting = true
+                            scope.launch {
+                                runCatching { share(context, container, participant) }
+                                exporting = false
+                            }
+                        },
+                    ) { Text(if (exporting) "Preparing…" else "Send results") }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanRow(container: AppContainer, plan: PlanWithItems, canStart: Boolean, onEdit: () -> Unit, onStart: () -> Unit) {
+    val names = plan.items.sortedBy { it.position }.joinToString(" · ") { container.engine.context.exercise(it.exerciseId).name }
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onEdit)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(plan.plan.name, fontWeight = FontWeight.SemiBold)
+                Text(names, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+            Button(onClick = onStart, enabled = canStart && plan.items.isNotEmpty()) { Text("Start") }
+        }
+    }
+}
+
+/** Writes the export to the cache and hands it to the share sheet; nothing is uploaded by the app itself. */
+private suspend fun share(context: Context, container: AppContainer, participant: String?) {
+    val now = System.currentTimeMillis()
+    val file = withContext(Dispatchers.IO) {
+        val json = container.exporter.export(now)
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(Date(now))
+        File(dir, "gains-${participant ?: "unknown"}-$stamp.json").apply { writeText(json) }
+    }
+    container.events.log("export")
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("application/json")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_SUBJECT, "Gains field test results ${participant.orEmpty()}")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, "Send results"))
+}

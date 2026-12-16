@@ -15,8 +15,9 @@
         android:maxLines="1" />
 
     <Button
-        android:id="@+id/log"
+        android:id="@+id/primary"
         style="@style/Gains.CardButton.Primary"
         android:layout_width="wrap_content"
-        android:layout_height="36dp" />
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp" />
 </LinearLayout>

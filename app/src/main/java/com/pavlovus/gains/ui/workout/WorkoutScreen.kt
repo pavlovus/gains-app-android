@@ -1,0 +1,297 @@
+package com.pavlovus.gains.ui.workout
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.pavlovus.gains.AppContainer
+import com.pavlovus.gains.card.CardText
+import com.pavlovus.gains.domain.ActiveWorkout
+import com.pavlovus.gains.domain.SetValues
+import com.pavlovus.gains.domain.Surface
+import com.pavlovus.gains.domain.SwitchKind
+import com.pavlovus.gains.domain.SwitchOption
+import com.pavlovus.gains.domain.WorkoutAction
+import com.pavlovus.gains.domain.formatKg
+import com.pavlovus.gains.domain.label
+import com.pavlovus.gains.ui.GainsColors
+import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.SectionTitle
+import com.pavlovus.gains.ui.Stepper
+import com.pavlovus.gains.ui.plan.ExercisePicker
+import kotlinx.coroutines.launch
+
+/** The same card as on the lock screen, with room for what needs the keyboard: typed weights, the full list. */
+@Composable
+fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Unit, onEnded: (Long?) -> Unit) {
+    val workout by container.engine.state.collectAsState()
+    val engine = container.engine
+    val scope = rememberCoroutineScope()
+    var confirmEnd by remember { mutableStateOf(false) }
+    var editingWeight by remember { mutableStateOf(false) }
+    var browsing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openSwitch) {
+        if (openSwitch && engine.state.value?.switchOptions == null) engine.openSwitch(Surface.APP)
+    }
+
+    val w = workout
+    if (w == null) {
+        // Ended from the lock screen while this screen was open.
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    fun dispatch(action: WorkoutAction) = engine.dispatch(action, Surface.APP)
+
+    Scaffold(
+        topBar = {
+            GainsTopBar(w.planName, onBack = onBack) {
+                TextButton(onClick = { confirmEnd = true }) { Text("End") }
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            w.notice?.let {
+                Text(it, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
+            }
+            Text(CardText.title(w, engine.context), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            CardText.hint(w, engine.context, System.currentTimeMillis())?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            if (w.isComplete) {
+                Button(onClick = { confirmEnd = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
+            } else {
+                TodaySets(w, onRir = { dispatch(WorkoutAction.SetLastRir(it)) })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Stepper(
+                        value = formatKg(w.draft.weightKg),
+                        onMinus = { dispatch(WorkoutAction.AdjustWeight(-1)) },
+                        onPlus = { dispatch(WorkoutAction.AdjustWeight(1)) },
+                        label = if (engine.context.exercise(w.currentItem.exerciseId).perSide) "kg per side · tap to type" else "kg · tap to type",
+                        onValueClick = { editingWeight = true },
+                    )
+                    Stepper(
+                        value = w.draft.reps.toString(),
+                        onMinus = { dispatch(WorkoutAction.AdjustReps(-1)) },
+                        onPlus = { dispatch(WorkoutAction.AdjustReps(1)) },
+                        label = "reps",
+                    )
+                }
+                Button(
+                    onClick = { dispatch(WorkoutAction.Log(System.currentTimeMillis(), Surface.APP)) },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                ) { Text(CardText.logButton(w), style = MaterialTheme.typography.titleMedium) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { engine.openSwitch(Surface.APP) }, modifier = Modifier.weight(1f)) { Text("Switch exercise") }
+                    OutlinedButton(
+                        enabled = w.items.any { it.logged.isNotEmpty() },
+                        onClick = { dispatch(WorkoutAction.UndoLast) },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Undo last set") }
+                }
+            }
+
+            SectionTitle("Today's plan")
+            PlanOverview(container, w)
+            Text(
+                "Lock the phone between sets: this card is on the lock screen too.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 24.dp),
+            )
+        }
+    }
+
+    w.switchOptions?.let { options ->
+        SwitchSheet(
+            container = container,
+            workout = w,
+            options = options,
+            onPick = { dispatch(WorkoutAction.SwitchTo(it)) },
+            onBrowse = { browsing = true },
+            onDismiss = { dispatch(WorkoutAction.CancelSwitch) },
+        )
+    }
+
+    if (browsing) {
+        val today = w.items.map { it.exerciseId }.toSet()
+        ExercisePicker(
+            container = container,
+            title = "Switch to",
+            initialMuscle = engine.context.exercise(w.currentItem.exerciseId).muscle,
+            exclude = setOf(w.currentItem.exerciseId),
+            caption = { ex ->
+                when {
+                    ex.id in today -> "in today's plan"
+                    engine.context.lastSession(ex.id) != null -> "done before"
+                    else -> engine.context.suggestion(ex.id, w.readiness)?.let { "new, ≈${formatKg(it.weightKg)} kg" } ?: "new"
+                }
+            },
+            onDismiss = { browsing = false },
+            onPick = { ex ->
+                browsing = false
+                val kind = when {
+                    w.items.any { it.exerciseId == ex.id && !it.isDone } -> SwitchKind.IN_PLAN
+                    engine.context.lastSession(ex.id) != null -> SwitchKind.SUBSTITUTE
+                    else -> SwitchKind.NEW
+                }
+                val option = SwitchOption(ex.id, kind)
+                // The reducer only switches to an offered option, so offer the one picked from the full list.
+                if (w.switchOptions == null) dispatch(WorkoutAction.OpenSwitch(listOf(option)))
+                dispatch(WorkoutAction.SwitchTo(option))
+            },
+        )
+    }
+
+    if (editingWeight) {
+        WeightDialog(
+            initial = w.draft.weightKg,
+            onDismiss = { editingWeight = false },
+            onSave = {
+                dispatch(WorkoutAction.SetDraft(SetValues(it, w.draft.reps)))
+                editingWeight = false
+            },
+        )
+    }
+
+    if (confirmEnd) {
+        val logged = w.items.sumOf { it.logged.size }
+        AlertDialog(
+            onDismissRequest = { confirmEnd = false },
+            title = { Text("End workout?") },
+            text = { Text(if (logged == 0) "Nothing is logged yet, so nothing will be saved." else "$logged sets will be saved to history.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEnd = false
+                    scope.launch { onEnded(engine.end(Surface.APP)) }
+                }) { Text("End") }
+            },
+            dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep going") } },
+        )
+    }
+}
+
+/** Today's sets in the "done" colour, and an optional reps-in-reserve answer for the last one (R9). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
+    val logged = w.currentItem.logged
+    if (logged.isEmpty()) return
+    Text(
+        "Today  " + logged.joinToString("  ") { "✓ " + SetValues(it.weightKg, it.reps).label() },
+        color = GainsColors.Done,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val last = logged.last()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Reps left in the tank? (optional)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 14.dp, end = 4.dp))
+        listOf(0 to "0", 1 to "1", 2 to "2", 3 to "3+").forEach { (value, label) ->
+            FilterChip(selected = last.rir == value, onClick = { onRir(if (last.rir == value) null else value) }, label = { Text(label) })
+        }
+    }
+}
+
+@Composable
+private fun PlanOverview(container: AppContainer, w: ActiveWorkout) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            w.items.forEachIndexed { i, item ->
+                val name = container.engine.context.exercise(item.exerciseId).name
+                val status = when {
+                    item.replacedBy != null -> "replaced"
+                    item.isDone -> "done ✓"
+                    i == w.current -> "now · ${item.logged.size}/${item.plannedSets}"
+                    else -> "${item.logged.size}/${item.plannedSets} sets"
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text(name, modifier = Modifier.weight(1f), fontWeight = if (i == w.current) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(status, color = if (item.isDone) GainsColors.Done else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (i < w.items.lastIndex) HorizontalDivider()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwitchSheet(
+    container: AppContainer,
+    workout: ActiveWorkout,
+    options: List<SwitchOption>,
+    onPick: (SwitchOption) -> Unit,
+    onBrowse: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(CardText.switchTitle(workout, container.engine.context), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            options.forEach { option ->
+                OutlinedButton(onClick = { onPick(option) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(CardText.option(option, workout, container.engine.context), modifier = Modifier.fillMaxWidth())
+                }
+            }
+            TextButton(onClick = onBrowse) { Text("All exercises…") }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    }
+}
+
+@Composable
+private fun WeightDialog(initial: Double, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+    var text by remember { mutableStateOf(formatKg(initial)) }
+    val value = text.replace(',', '.').toDoubleOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Weight") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' }.take(6) },
+                suffix = { Text("kg") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        },
+        confirmButton = { TextButton(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Set") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

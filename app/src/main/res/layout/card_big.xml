@@ -5,13 +5,8 @@
     android:orientation="vertical">
 
     <TextView
-        android:id="@+id/done"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:textColor="@color/done"
-        android:textSize="13sp"
-        android:textStyle="bold"
+        android:id="@+id/notice"
+        style="@style/Gains.CardNotice"
         android:visibility="gone" />
 
     <TextView
@@ -23,22 +18,20 @@
         android:maxLines="1" />
 
     <TextView
-        android:id="@+id/last_time"
+        android:id="@+id/hint"
         style="@style/TextAppearance.Compat.Notification.Line2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxLines="1" />
+        android:ellipsize="end"
+        android:maxLines="3" />
 
     <TextView
         android:id="@+id/today"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:maxLines="1"
-        android:textColor="@color/done"
-        android:textSize="13sp" />
+        style="@style/Gains.CardToday"
+        android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/steppers"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -87,18 +80,26 @@
         android:orientation="horizontal">
 
         <Button
-            android:id="@+id/log"
+            android:id="@+id/primary"
             style="@style/Gains.CardButton.Primary"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1" />
 
         <Button
+            android:id="@+id/switch_exercise"
+            style="@style/Gains.CardButton.Quiet"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:text="@string/switch_exercise" />
+
+        <Button
             android:id="@+id/end"
             style="@style/Gains.CardButton.Quiet"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:text="@string/end" />
     </LinearLayout>
 </LinearLayout>
