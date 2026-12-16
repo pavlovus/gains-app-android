@@ -9,6 +9,24 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +40,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,9 +105,7 @@ fun Stepper(
         modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = onMinus, modifier = Modifier.size(56.dp).semantics { contentDescription = decreaseLabel }) {
-            Text("−", fontSize = 26.sp)
-        }
+        RepeatButton(onStep = onMinus, label = decreaseLabel) { Text("−", fontSize = 26.sp) }
         Column(
             Modifier
                 .weight(1f)
@@ -115,11 +130,62 @@ fun Stepper(
             }
             Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(56.dp).semantics { contentDescription = increaseLabel }) {
-            Text("+", fontSize = 26.sp)
-        }
+        RepeatButton(onStep = onPlus, label = increaseLabel) { Text("+", fontSize = 26.sp) }
     }
 }
+
+/**
+ * A round step button that repeats while held: one tap = one step with a light tick, holding runs
+ * through a weight range, speeding up after a few steps. TalkBack still gets a plain button with a label.
+ */
+@Composable
+fun RepeatButton(onStep: () -> Unit, label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val step by rememberUpdatedState(onStep)
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .indication(interaction, ripple())
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                onClick { step(); true }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { offset ->
+                        val press = PressInteraction.Press(offset)
+                        interaction.emit(press)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        step()
+                        coroutineScope {
+                            val repeating = launch {
+                                delay(HOLD_START_MS)
+                                var count = 0
+                                while (true) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    step()
+                                    count++
+                                    delay(if (count < 8) HOLD_SLOW_MS else HOLD_FAST_MS)
+                                }
+                            }
+                            val released = tryAwaitRelease()
+                            repeating.cancel()
+                            interaction.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                        }
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+private const val HOLD_START_MS = 400L
+private const val HOLD_SLOW_MS = 140L
+private const val HOLD_FAST_MS = 60L
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {

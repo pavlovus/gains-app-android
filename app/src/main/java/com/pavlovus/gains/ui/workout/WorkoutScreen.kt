@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -338,8 +340,12 @@ private fun LogButton(w: ActiveWorkout, onLog: () -> Unit) {
         }
         previous = loggedCount
     }
+    val haptics = LocalHapticFeedback.current
     Button(
-        onClick = onLog,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onLog()
+        },
         interactionSource = interaction,
         colors = ButtonDefaults.buttonColors(containerColor = lerp(GainsColors.Accent, GainsColors.Done, flash.value)),
         modifier = Modifier.fillMaxWidth().height(64.dp).graphicsLayer { scaleX = scale; scaleY = scale },
