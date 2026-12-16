@@ -80,7 +80,9 @@ import com.pavlovus.gains.domain.WorkoutContext
 import com.pavlovus.gains.domain.formatKg
 import com.pavlovus.gains.domain.label
 import com.pavlovus.gains.ui.GainsColors
+import com.pavlovus.gains.ui.GainsButton
 import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.rememberSelectionTick
 import com.pavlovus.gains.ui.Motion
 import com.pavlovus.gains.ui.SectionTitle
 import com.pavlovus.gains.ui.Stepper
@@ -97,6 +99,7 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
     var editingWeight by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(openSwitch) {
         if (openSwitch && engine.state.value?.switchOptions == null) engine.openSwitch(Surface.APP)
@@ -117,7 +120,10 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
             scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 val result = snackbar.showSnackbar("Logged ${logged.label()}", actionLabel = "Undo", duration = SnackbarDuration.Short)
-                if (result == SnackbarResult.ActionPerformed) engine.dispatch(WorkoutAction.UndoLast, Surface.APP)
+                if (result == SnackbarResult.ActionPerformed) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    engine.dispatch(WorkoutAction.UndoLast, Surface.APP)
+                }
             }
         }
     }
@@ -202,6 +208,7 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
             text = { Text(if (logged == 0) "Nothing is logged yet, so nothing will be saved." else "$logged sets will be saved to history.") },
             confirmButton = {
                 TextButton(onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     confirmEnd = false
                     ending = true
                     scope.launch { onEnded(engine.end(Surface.APP)) }
@@ -254,7 +261,7 @@ fun WorkoutContent(
         }
 
         if (w.isComplete) {
-            Button(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
+            GainsButton(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
         } else {
             TodaySets(w, onRir = { onAction(WorkoutAction.SetLastRir(it)) })
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -314,10 +321,11 @@ private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
         Text(text, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
     }
     val last = logged.last()
+    val tick = rememberSelectionTick()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Reps left in the tank? (optional)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 14.dp, end = 4.dp))
         listOf(0 to "0", 1 to "1", 2 to "2", 3 to "3+").forEach { (value, label) ->
-            FilterChip(selected = last.rir == value, onClick = { onRir(if (last.rir == value) null else value) }, label = { Text(label) })
+            FilterChip(selected = last.rir == value, onClick = { tick(); onRir(if (last.rir == value) null else value) }, label = { Text(label) })
         }
     }
 }

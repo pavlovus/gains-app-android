@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.pavlovus.gains.AppContainer
 import com.pavlovus.gains.data.PlanWithItems
+import com.pavlovus.gains.ui.GainsButton
+import com.pavlovus.gains.ui.GainsCard
 import com.pavlovus.gains.ui.GainsColors
 import com.pavlovus.gains.ui.GainsLogo
 import com.pavlovus.gains.ui.GainsTopBar
@@ -88,7 +87,7 @@ fun HomeScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             active?.let { workout ->
                 item {
-                    Card(
+                    GainsCard(
                         onClick = onOpenWorkout,
                         colors = CardDefaults.cardColors(containerColor = GainsColors.Accent),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -105,7 +104,7 @@ fun HomeScreen(
             }
             latest?.takeIf { it.seq == null && active == null }?.let { session ->
                 item {
-                    Card(onClick = { onAnswer(session.id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    GainsCard(onClick = { onAnswer(session.id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Three quick questions", fontWeight = FontWeight.SemiBold)
                             Text("About your last workout, ${session.planName}. Takes a minute.")
@@ -170,7 +169,7 @@ private fun PlanRow(
 ) {
     val names = plan.items.sortedBy { it.position }.joinToString(" · ") { container.engine.context.exercise(it.exerciseId).name }
     val sets = plan.items.sumOf { it.sets }
-    Card(onClick = onEdit, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    GainsCard(onClick = onEdit, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(plan.plan.name, fontWeight = FontWeight.SemiBold)
@@ -181,7 +180,7 @@ private fun PlanRow(
                 )
                 Text(names, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Button(onClick = onStart, enabled = canStart && plan.items.isNotEmpty()) { Text("Start") }
+            GainsButton(onClick = onStart, enabled = canStart && plan.items.isNotEmpty()) { Text("Start") }
         }
     }
 }

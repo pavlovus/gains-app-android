@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pavlovus.gains.ui.rememberSelectionTick
 import com.pavlovus.gains.AppContainer
 import com.pavlovus.gains.data.CustomExerciseEntity
 import com.pavlovus.gains.domain.Equipment
@@ -63,6 +64,7 @@ fun ExercisePicker(
     var creating by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     val exercises = remember(version) { container.engine.exercises() }
+    val tick = rememberSelectionTick()
     val shown = exercises.filter {
         it.id !in exclude && (muscle == null || it.muscle == muscle) && it.name.contains(query.trim(), ignoreCase = true)
     }
@@ -78,9 +80,9 @@ fun ExercisePicker(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = muscle == null, onClick = { muscle = null }, label = { Text("All") })
+                FilterChip(selected = muscle == null, onClick = { tick(); muscle = null }, label = { Text("All") })
                 MuscleGroup.entries.forEach { m ->
-                    FilterChip(selected = muscle == m, onClick = { muscle = if (muscle == m) null else m }, label = { Text(m.label) })
+                    FilterChip(selected = muscle == m, onClick = { tick(); muscle = if (muscle == m) null else m }, label = { Text(m.label) })
                 }
             }
             TextButton(onClick = { creating = true }) { Text("+ Create your own exercise") }

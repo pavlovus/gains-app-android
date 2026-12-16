@@ -20,7 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +51,7 @@ import com.pavlovus.gains.domain.Readiness
 import com.pavlovus.gains.domain.Suggestions
 import com.pavlovus.gains.domain.formatKg
 import com.pavlovus.gains.domain.label
+import com.pavlovus.gains.ui.GainsButton
 import com.pavlovus.gains.ui.GainsTopBar
 import kotlinx.coroutines.launch
 
@@ -90,8 +91,9 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
             }
         },
         bottomBar = {
-            Button(
+            GainsButton(
                 enabled = loaded && name.isNotBlank() && items.isNotEmpty(),
+                haptic = HapticFeedbackType.Confirm,
                 onClick = {
                     scope.launch {
                         val plan = PlanEntity(id = planId, name = name.trim(), createdAtMillis = createdAt)

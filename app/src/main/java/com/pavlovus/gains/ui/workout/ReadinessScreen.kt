@@ -10,8 +10,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,7 +41,11 @@ import com.pavlovus.gains.AppContainer
 import com.pavlovus.gains.card.WorkoutCardService
 import com.pavlovus.gains.domain.Readiness
 import com.pavlovus.gains.ui.GainsColors
+import com.pavlovus.gains.ui.GainsButton
+import com.pavlovus.gains.ui.GainsCard
 import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.Motion
+import com.pavlovus.gains.ui.rememberSelectionTick
 import kotlinx.coroutines.launch
 
 /**
@@ -42,6 +58,7 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
     var starting by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val tick = rememberSelectionTick()
 
     fun start() {
         val chosen = readiness ?: return
@@ -63,17 +80,18 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
                 title = "Normal",
                 body = "Weights are proposed as usual.",
                 selected = readiness == Readiness.NORMAL,
-                onClick = { readiness = Readiness.NORMAL },
+                onClick = { tick(); readiness = Readiness.NORMAL },
             )
             Option(
                 title = "Low energy",
                 body = "Today is tagged \"low-energy day\" in history, so a dip makes sense later. " +
                     "Suggested weights for exercises you have never done round down, not up.",
                 selected = readiness == Readiness.LOW,
-                onClick = { readiness = Readiness.LOW },
+                onClick = { tick(); readiness = Readiness.LOW },
             )
-            Button(
+            GainsButton(
                 enabled = readiness != null && !starting,
+                haptic = HapticFeedbackType.Confirm,
                 onClick = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -92,16 +110,40 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
     }
 }
 
+/** A single-choice card: the border and tint fade in and a check pops in, so the choice is unmistakable. */
 @Composable
 private fun Option(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
-    Card(
+    val border by animateColorAsState(if (selected) GainsColors.Accent else Color.Transparent, Motion.move(), label = "option border")
+    val container by animateColorAsState(
+        if (selected) GainsColors.Accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+        Motion.move(),
+        label = "option fill",
+    )
+    val check by animateFloatAsState(if (selected) 1f else 0f, Motion.pop(), label = "option check")
+    GainsCard(
         onClick = onClick,
-        border = if (selected) BorderStroke(2.dp, GainsColors.Accent) else null,
-        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(2.dp, border),
+        colors = CardDefaults.cardColors(containerColor = container),
+        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = GainsColors.Accent,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .size(28.dp)
+                    .graphicsLayer {
+                        scaleX = check
+                        scaleY = check
+                        alpha = check.coerceIn(0f, 1f)
+                    },
+            )
         }
     }
 }

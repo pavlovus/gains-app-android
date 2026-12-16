@@ -1,6 +1,20 @@
 package com.pavlovus.gains.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -195,6 +209,74 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         letterSpacing = 1.sp,
     )
+}
+
+/**
+ * Shrinks the element slightly while [interaction] is pressed and springs back on release, the way
+ * system surfaces respond to touch. Pass the same interaction source to the clickable it wraps.
+ */
+fun Modifier.pressScale(interaction: InteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, Motion.press(), label = "press scale")
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** A tappable Material card with press feedback. */
+@Composable
+fun GainsCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    colors: CardColors = CardDefaults.cardColors(),
+    border: BorderStroke? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Card(
+        onClick = onClick,
+        modifier = modifier.pressScale(interaction, pressedScale = 0.98f),
+        colors = colors,
+        border = border,
+        interactionSource = interaction,
+        content = content,
+    )
+}
+
+/**
+ * The filled button with press feedback. [haptic] marks the moments that commit something (start a
+ * workout, save), so they can be felt as well as seen; ordinary taps stay silent.
+ */
+@Composable
+fun GainsButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    haptic: HapticFeedbackType? = null,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
+    Button(
+        onClick = {
+            haptic?.let(haptics::performHapticFeedback)
+            onClick()
+        },
+        modifier = modifier.pressScale(interaction),
+        enabled = enabled,
+        colors = colors,
+        interactionSource = interaction,
+        content = content,
+    )
+}
+
+/** A light tick for picking one option out of several (chips, scales, segments). */
+@Composable
+fun rememberSelectionTick(): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return remember(haptics) { { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
 }
 
 /** The app mark: the dumbbell from the launcher icon on the accent colour. */

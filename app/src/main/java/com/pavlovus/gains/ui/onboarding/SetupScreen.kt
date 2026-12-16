@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.pavlovus.gains.ui.GainsButton
 import com.pavlovus.gains.ui.GainsColors
 import com.pavlovus.gains.ui.GainsTopBar
 
@@ -97,7 +98,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) { Text("Done") }
+            GainsButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) { Text("Done") }
         }
     }
 }

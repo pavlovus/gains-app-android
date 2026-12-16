@@ -11,7 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import com.pavlovus.gains.ui.GainsButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +42,7 @@ fun ConsentScreen(container: AppContainer, onDone: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
     val valid = CODE.matches(code.trim().uppercase())
+    val haptics = LocalHapticFeedback.current
 
     Scaffold { padding ->
         Column(
@@ -69,11 +76,23 @@ fun ConsentScreen(container: AppContainer, onDone: () -> Unit) {
                 supportingText = { Text("Use the code you were given, not your name.") },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = agreed, onCheckedChange = { agreed = it })
-                Text("I agree to take part and to the recording described above.")
+            // The whole row toggles, not only the 40 dp box: a bigger target and the standard Material pattern.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .toggleable(value = agreed, role = Role.Checkbox) {
+                        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                        agreed = it
+                    }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = agreed, onCheckedChange = null)
+                Text("I agree to take part and to the recording described above.", Modifier.padding(start = 8.dp))
             }
-            Button(
+            GainsButton(
+                haptic = HapticFeedbackType.Confirm,
                 onClick = {
                     container.participant.consent(code.trim().uppercase(), System.currentTimeMillis())
                     container.events.log("consent", detail = code.trim().uppercase())

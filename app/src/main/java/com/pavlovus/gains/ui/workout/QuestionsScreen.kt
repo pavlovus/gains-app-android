@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pavlovus.gains.AppContainer
+import com.pavlovus.gains.ui.GainsButton
 import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.rememberSelectionTick
 import kotlinx.coroutines.launch
 
 /** The three post-workout questions of the field test: SEQ plus two open ones. */
@@ -37,6 +39,7 @@ fun QuestionsScreen(container: AppContainer, sessionId: Long, onDone: () -> Unit
     var gotInTheWay by rememberSaveable { mutableStateOf("") }
     var unclear by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val tick = rememberSelectionTick()
 
     Scaffold(topBar = { GainsTopBar("Workout saved ✓") }) { padding ->
         Column(
@@ -48,7 +51,7 @@ fun QuestionsScreen(container: AppContainer, sessionId: Long, onDone: () -> Unit
             Text("1. Overall, how easy or difficult was logging this workout?", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 (1..7).forEach { n ->
-                    FilterChip(selected = seq == n, onClick = { seq = n }, label = { Text("$n") }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = seq == n, onClick = { tick(); seq = n }, label = { Text("$n") }, modifier = Modifier.weight(1f))
                 }
             }
             Row(Modifier.fillMaxWidth()) {
@@ -62,8 +65,9 @@ fun QuestionsScreen(container: AppContainer, sessionId: Long, onDone: () -> Unit
             Text("3. Was anything on the card or in the app unclear?", fontWeight = FontWeight.SemiBold)
             OutlinedTextField(unclear, { unclear = it }, Modifier.fillMaxWidth(), minLines = 2)
 
-            Button(
+            GainsButton(
                 enabled = seq != null,
+                haptic = HapticFeedbackType.Confirm,
                 onClick = {
                     scope.launch {
                         container.db.sessions().saveAnswers(sessionId, seq, gotInTheWay.trim().ifEmpty { null }, unclear.trim().ifEmpty { null })
