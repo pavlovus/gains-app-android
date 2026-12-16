@@ -2,9 +2,11 @@ package com.pavlovus.gains.domain
 
 import kotlinx.serialization.Serializable
 
+/** Declaration order is display order in the pickers; stored by name, so new groups may be added anywhere. */
 enum class MuscleGroup(val label: String) {
-    CHEST("Chest"), BACK("Back"), SHOULDERS("Shoulders"), BICEPS("Biceps"), TRICEPS("Triceps"),
-    QUADS("Quads"), HAMSTRINGS("Hamstrings"), GLUTES("Glutes"), CALVES("Calves"), CORE("Core"),
+    CHEST("Chest"), BACK("Back"), TRAPS("Traps"), SHOULDERS("Shoulders"), BICEPS("Biceps"), TRICEPS("Triceps"),
+    FOREARMS("Forearms"), QUADS("Quads"), HAMSTRINGS("Hamstrings"), GLUTES("Glutes"), ADDUCTORS("Adductors"),
+    CALVES("Calves"), CORE("Core"),
 }
 
 /**
@@ -37,6 +39,11 @@ data class Exercise(
     val perSide: Boolean,
     val weightStep: Double,
     val custom: Boolean = false,
+    /**
+     * Overrides equipment × movement where that rule is far off, e.g. a leg press moves about twice a
+     * back squat. Only used for starting-weight suggestions.
+     */
+    val capacityOverride: Double? = null,
 )
 
 enum class Readiness { NORMAL, LOW }

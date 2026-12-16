@@ -27,7 +27,8 @@ data class Suggestion(
 
 object Suggestions {
 
-    fun capacity(exercise: Exercise): Double? = exercise.equipment.capacity?.let { it * exercise.movement.capacity }
+    fun capacity(exercise: Exercise): Double? =
+        exercise.capacityOverride ?: exercise.equipment.capacity?.let { it * exercise.movement.capacity }
 
     /**
      * @param history the last session of every exercise the lifter has done, keyed by exercise id.
