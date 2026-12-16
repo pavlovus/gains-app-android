@@ -1,5 +1,7 @@
 package com.pavlovus.gains.ui.plan
 
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
@@ -66,6 +68,7 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
     var createdAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
     val ctx = container.engine.context
+    val stagger = rememberStagger()
 
     LaunchedEffect(planId) {
         container.engine.refresh()
@@ -127,7 +130,8 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            itemsIndexed(items) { index, item ->
+            // Keyed by exercise (unique within a plan), so moving or removing a row animates instead of jumping.
+            itemsIndexed(items, key = { _, it -> it.exerciseId }) { index, item ->
                 val exercise = ctx.exercise(item.exerciseId)
                 val last = ctx.lastSession(item.exerciseId)
                 val suggestion = if (last == null) ctx.suggestion(item.exerciseId, Readiness.NORMAL) else null
@@ -139,7 +143,7 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                             "(${Suggestions.describeRatio(suggestion.ratio)} of your ${suggestion.source.name.lowercase()})."
                     else -> "First time: enter the weight you plan to start with."
                 }
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().animateItem().staggered(stagger, index + 1)) {
                     Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(exercise.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -179,7 +183,7 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                 }
             }
             item {
-                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Add exercise") }
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().animateItem()) { Text("+ Add exercise") }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.pavlovus.gains.ui.onboarding
 
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -48,14 +50,16 @@ fun SetupScreen(onDone: () -> Unit) {
     val notificationsOn = remember(refresh) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
     val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+    val stagger = rememberStagger()
 
     Scaffold(topBar = { GainsTopBar("Lock-screen setup") }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Three settings make the workout card show and respond on the lock screen.")
+            Text("Three settings make the workout card show and respond on the lock screen.", Modifier.staggered(stagger, 0))
             Step(
+                modifier = Modifier.staggered(stagger, 1),
                 number = 1,
                 title = "Allow notifications",
                 done = notificationsOn,
@@ -68,6 +72,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 }
             }
             Step(
+                modifier = Modifier.staggered(stagger, 2),
                 number = 2,
                 title = "Show notification content on the lock screen",
                 done = null,
@@ -82,6 +87,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }) { Text("Open settings") }
             }
             Step(
+                modifier = Modifier.staggered(stagger, 3),
                 number = 3,
                 title = "Let Gains run during the workout",
                 done = null,
@@ -95,17 +101,25 @@ fun SetupScreen(onDone: () -> Unit) {
             }
             Text(
                 "Check: start a workout, lock the phone, wake the screen and tap + on the card without unlocking.",
+                modifier = Modifier.staggered(stagger, 4),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            GainsButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) { Text("Done") }
+            GainsButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp).staggered(stagger, 5)) { Text("Done") }
         }
     }
 }
 
 @Composable
-private fun Step(number: Int, title: String, done: Boolean?, body: String, action: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun Step(
+    number: Int,
+    title: String,
+    done: Boolean?,
+    body: String,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit,
+) {
+    Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val status = when (done) {
                 true -> "  ✓"

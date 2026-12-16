@@ -88,18 +88,21 @@ fun ExercisePicker(
             TextButton(onClick = { creating = true }) { Text("+ Create your own exercise") }
             LazyColumn(Modifier.fillMaxWidth()) {
                 items(shown, key = { it.id }) { exercise ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { onPick(exercise) }.padding(vertical = 12.dp),
-                    ) {
-                        Text(exercise.name, fontWeight = FontWeight.Medium)
-                        val details = listOfNotNull(
-                            exercise.muscle.label,
-                            exercise.equipment.label + if (exercise.perSide) ", per side" else "",
-                            caption(exercise),
-                        )
-                        Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // animateItem: filtering by muscle or name slides the remaining rows into place.
+                    Column(Modifier.animateItem()) {
+                        Column(
+                            Modifier.fillMaxWidth().clickable { onPick(exercise) }.padding(vertical = 12.dp),
+                        ) {
+                            Text(exercise.name, fontWeight = FontWeight.Medium)
+                            val details = listOfNotNull(
+                                exercise.muscle.label,
+                                exercise.equipment.label + if (exercise.perSide) ", per side" else "",
+                                caption(exercise),
+                            )
+                            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
             }
         }

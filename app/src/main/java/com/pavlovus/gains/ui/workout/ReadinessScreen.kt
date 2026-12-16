@@ -1,5 +1,7 @@
 package com.pavlovus.gains.ui.workout
 
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +61,7 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tick = rememberSelectionTick()
+    val stagger = rememberStagger()
 
     fun start() {
         val chosen = readiness ?: return
@@ -75,12 +78,18 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
 
     Scaffold(topBar = { GainsTopBar("Before you start", onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("How do you feel today?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "How do you feel today?",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.staggered(stagger, 0),
+            )
             Option(
                 title = "Normal",
                 body = "Weights are proposed as usual.",
                 selected = readiness == Readiness.NORMAL,
                 onClick = { tick(); readiness = Readiness.NORMAL },
+                modifier = Modifier.staggered(stagger, 1),
             )
             Option(
                 title = "Low energy",
@@ -88,6 +97,7 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
                     "Suggested weights for exercises you have never done round down, not up.",
                 selected = readiness == Readiness.LOW,
                 onClick = { tick(); readiness = Readiness.LOW },
+                modifier = Modifier.staggered(stagger, 2),
             )
             GainsButton(
                 enabled = readiness != null && !starting,
@@ -99,12 +109,13 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
                         start()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).staggered(stagger, 3),
             ) { Text("Start workout") }
             Text(
                 "Then lock your phone: the current exercise stays on the lock screen until you end the workout.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.staggered(stagger, 4),
             )
         }
     }
@@ -112,7 +123,7 @@ fun ReadinessScreen(container: AppContainer, planId: Long, onBack: () -> Unit, o
 
 /** A single-choice card: the border and tint fade in and a check pops in, so the choice is unmistakable. */
 @Composable
-private fun Option(title: String, body: String, selected: Boolean, onClick: () -> Unit) {
+private fun Option(title: String, body: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val border by animateColorAsState(if (selected) GainsColors.Accent else Color.Transparent, Motion.move(), label = "option border")
     val container by animateColorAsState(
         if (selected) GainsColors.Accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -124,7 +135,7 @@ private fun Option(title: String, body: String, selected: Boolean, onClick: () -
         onClick = onClick,
         border = BorderStroke(2.dp, border),
         colors = CardDefaults.cardColors(containerColor = container),
-        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
+        modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

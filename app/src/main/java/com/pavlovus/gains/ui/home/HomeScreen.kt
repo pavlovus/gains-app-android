@@ -1,5 +1,8 @@
 package com.pavlovus.gains.ui.home
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.RepeatMode
@@ -76,6 +79,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
+    val stagger = rememberStagger()
 
     Scaffold(
         topBar = {
@@ -90,7 +94,7 @@ fun HomeScreen(
                     GainsCard(
                         onClick = onOpenWorkout,
                         colors = CardDefaults.cardColors(containerColor = GainsColors.Accent),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).staggered(stagger, 0),
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             LiveDot()
@@ -104,7 +108,7 @@ fun HomeScreen(
             }
             latest?.takeIf { it.seq == null && active == null }?.let { session ->
                 item {
-                    GainsCard(onClick = { onAnswer(session.id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    GainsCard(onClick = { onAnswer(session.id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).staggered(stagger, 1)) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Three quick questions", fontWeight = FontWeight.SemiBold)
                             Text("About your last workout, ${session.planName}. Takes a minute.")
@@ -113,7 +117,7 @@ fun HomeScreen(
                 }
             }
 
-            item { SectionTitle("Your workouts") }
+            item { SectionTitle("Your workouts", Modifier.staggered(stagger, 2)) }
             if (plans.isEmpty()) {
                 item {
                     Text(
@@ -123,22 +127,22 @@ fun HomeScreen(
                     )
                 }
             }
-            items(plans, key = { it.plan.id }) { plan ->
+            itemsIndexed(plans, key = { _, it -> it.plan.id }) { index, plan ->
                 PlanRow(
                     container, plan, canStart = active == null,
                     onEdit = { onEditPlan(plan.plan.id) }, onStart = { onStartPlan(plan.plan.id) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().staggered(stagger, 3 + index),
                 )
             }
             item {
-                OutlinedButton(onClick = { onEditPlan(0) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                OutlinedButton(onClick = { onEditPlan(0) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).staggered(stagger, 3 + plans.size)) {
                     Text("+ New workout")
                 }
             }
 
-            item { SectionTitle("More") }
+            item { SectionTitle("More", Modifier.staggered(stagger, 4 + plans.size)) }
             item {
-                Column {
+                Column(Modifier.staggered(stagger, 5 + plans.size)) {
                     TextButton(onClick = onHistory) { Text("History") }
                     TextButton(onClick = onSetup) { Text("Lock-screen setup") }
                     TextButton(

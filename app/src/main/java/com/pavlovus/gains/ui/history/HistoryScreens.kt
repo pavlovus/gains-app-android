@@ -1,5 +1,8 @@
 package com.pavlovus.gains.ui.history
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,7 @@ fun HistoryScreen(container: AppContainer, onBack: () -> Unit, onExercise: (Stri
     val history = remember(rows) { History.from(rows) }
     val exercises = history.byExercise.entries.sortedByDescending { it.value.last().startedAtMillis }
     val now = System.currentTimeMillis()
+    val stagger = rememberStagger()
 
     Scaffold(topBar = { GainsTopBar("History", onBack = onBack) }) { padding ->
         if (exercises.isEmpty()) {
@@ -47,17 +51,19 @@ fun HistoryScreen(container: AppContainer, onBack: () -> Unit, onExercise: (Stri
             return@Scaffold
         }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            items(exercises, key = { it.key }) { (id, sessions) ->
+            itemsIndexed(exercises, key = { _, it -> it.key }) { index, (id, sessions) ->
                 val last = sessions.last()
-                Column(Modifier.fillMaxWidth().clickable { onExercise(id) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                    Text(container.engine.context.exercise(id).name, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Last ${CardText.daysAgo(last.startedAtMillis, now)} · " + last.sets.joinToString(" · ") { it.label() },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(Modifier.animateItem().staggered(stagger, index)) {
+                    Column(Modifier.fillMaxWidth().clickable { onExercise(id) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Text(container.engine.context.exercise(id).name, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Last ${CardText.daysAgo(last.startedAtMillis, now)} · " + last.sets.joinToString(" · ") { it.label() },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
     }
@@ -73,13 +79,14 @@ fun ExerciseHistoryScreen(container: AppContainer, exerciseId: String, onBack: (
     val sessions = remember(rows) { History.from(rows).sessionsOf(exerciseId) }
     val date = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
     val now = System.currentTimeMillis()
+    val stagger = rememberStagger()
 
     Scaffold(topBar = { GainsTopBar(container.engine.context.exercise(exerciseId).name, onBack = onBack) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(sessions.indices.reversed().toList()) { i ->
                 val session = sessions[i]
                 val previous = sessions.getOrNull(i - 1)
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().staggered(stagger, sessions.lastIndex - i)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
