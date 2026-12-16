@@ -1,5 +1,10 @@
 package com.pavlovus.gains.ui.home
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.pavlovus.gains.ui.staggered
 import com.pavlovus.gains.ui.rememberStagger
@@ -154,7 +159,22 @@ fun HomeScreen(
                                 exporting = false
                             }
                         },
-                    ) { Text(if (exporting) "Preparing…" else "Send results") }
+                    ) {
+                        AnimatedContent(
+                            targetState = exporting,
+                            transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) },
+                            label = "export state",
+                        ) { busy ->
+                            if (busy) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Text("Preparing…", Modifier.padding(start = 8.dp))
+                                }
+                            } else {
+                                Text("Send results")
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }

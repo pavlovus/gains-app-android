@@ -1,5 +1,8 @@
 package com.pavlovus.gains.ui.workout
 
+import com.pavlovus.gains.ui.staggered
+import com.pavlovus.gains.ui.rememberStagger
+import com.pavlovus.gains.ui.GainsCard
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextRange
@@ -538,12 +541,25 @@ private fun SwitchSheet(
     onBrowse: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val stagger = rememberStagger()
+    val haptics = LocalHapticFeedback.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(CardText.switchTitle(workout, container.engine.context), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            options.forEach { option ->
-                OutlinedButton(onClick = { onPick(option) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(CardText.option(option, workout, container.engine.context), modifier = Modifier.fillMaxWidth())
+            options.forEachIndexed { index, option ->
+                GainsCard(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onPick(option)
+                    },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().staggered(stagger, index),
+                ) {
+                    Text(
+                        CardText.option(option, workout, container.engine.context),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
             TextButton(onClick = onBrowse) { Text("All exercises…") }
