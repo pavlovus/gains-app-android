@@ -1,6 +1,7 @@
 package com.pavlovus.gains.ui
 
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -25,8 +26,6 @@ import com.pavlovus.gains.ui.plan.PlanEditorScreen
 import com.pavlovus.gains.ui.workout.QuestionsScreen
 import com.pavlovus.gains.ui.workout.ReadinessScreen
 import com.pavlovus.gains.ui.workout.WorkoutScreen
-
-private const val MOTION_MS = 260
 
 object Routes {
     const val CONSENT = "consent"
@@ -66,12 +65,13 @@ fun GainsNavHost(container: AppContainer, openRequest: MainActivity.OpenRequest?
     NavHost(
         navController = nav,
         startDestination = start,
-        // Material shared-axis X: forward slides in from the right, back reverses it. Short and subtle,
-        // because the app is used between sets and motion must never hold up the next tap.
-        enterTransition = { slideInHorizontally(tween(MOTION_MS)) { it / 5 } + fadeIn(tween(MOTION_MS)) },
-        exitTransition = { slideOutHorizontally(tween(MOTION_MS)) { -it / 5 } + fadeOut(tween(MOTION_MS / 2)) },
-        popEnterTransition = { slideInHorizontally(tween(MOTION_MS)) { -it / 5 } + fadeIn(tween(MOTION_MS)) },
-        popExitTransition = { slideOutHorizontally(tween(MOTION_MS)) { it / 5 } + fadeOut(tween(MOTION_MS / 2)) },
+        // Material shared-axis X: both screens travel together, forward to the left and back to the right,
+        // while the old one fades out first and the new one fades in behind it (a fade-through), so the
+        // two never overlap as a blur. Taps are not blocked during the transition.
+        enterTransition = { slideIn(fromRight = true) },
+        exitTransition = { slideOut(toLeft = true) },
+        popEnterTransition = { slideIn(fromRight = false) },
+        popExitTransition = { slideOut(toLeft = false) },
     ) {
         composable(Routes.CONSENT) {
             ConsentScreen(container) {
@@ -135,3 +135,13 @@ fun GainsNavHost(container: AppContainer, openRequest: MainActivity.OpenRequest?
         }
     }
 }
+
+private const val SHIFT_FRACTION = 4
+
+private fun slideIn(fromRight: Boolean): EnterTransition =
+    slideInHorizontally(Motion.move(Motion.SCREEN)) { if (fromRight) it / SHIFT_FRACTION else -it / SHIFT_FRACTION } +
+        fadeIn(Motion.enter(Motion.SCREEN - Motion.SHORT, delayMs = Motion.SHORT))
+
+private fun slideOut(toLeft: Boolean): ExitTransition =
+    slideOutHorizontally(Motion.move(Motion.SCREEN)) { if (toLeft) -it / SHIFT_FRACTION else it / SHIFT_FRACTION } +
+        fadeOut(Motion.exit(Motion.SHORT + 50))

@@ -50,6 +50,7 @@ import com.pavlovus.gains.data.PlanWithItems
 import com.pavlovus.gains.ui.GainsColors
 import com.pavlovus.gains.ui.GainsLogo
 import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.Motion
 import com.pavlovus.gains.ui.SectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -185,6 +186,8 @@ private fun PlanRow(
     }
 }
 
+private const val LIVE_PULSE_MS = 1100
+
 /** A softly pulsing dot: the workout is live on the lock screen. */
 @Composable
 private fun LiveDot() {
@@ -192,7 +195,7 @@ private fun LiveDot() {
     val alpha by pulse.animateFloat(
         initialValue = 0.35f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(LIVE_PULSE_MS, easing = Motion.Emphasized), RepeatMode.Reverse),
         label = "live alpha",
     )
     Box(Modifier.size(10.dp).graphicsLayer { this.alpha = alpha }.background(Color.White, CircleShape))

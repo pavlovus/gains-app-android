@@ -4,15 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,6 +81,7 @@ import com.pavlovus.gains.domain.formatKg
 import com.pavlovus.gains.domain.label
 import com.pavlovus.gains.ui.GainsColors
 import com.pavlovus.gains.ui.GainsTopBar
+import com.pavlovus.gains.ui.Motion
 import com.pavlovus.gains.ui.SectionTitle
 import com.pavlovus.gains.ui.Stepper
 import com.pavlovus.gains.ui.plan.ExercisePicker
@@ -235,14 +234,17 @@ fun WorkoutContent(
         SideEffect { if (w.notice != null) lastNotice = w.notice }
         AnimatedVisibility(
             visible = w.notice != null,
-            enter = expandVertically(tween(220)) + fadeIn(tween(220)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+            enter = expandVertically(Motion.enter(Motion.LONG)) + fadeIn(Motion.enter(Motion.LONG)),
+            exit = shrinkVertically(Motion.exit(Motion.MEDIUM)) + fadeOut(Motion.exit()),
         ) {
             Text(w.notice ?: lastNotice.orEmpty(), color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
         }
         AnimatedContent(
             targetState = CardText.title(w, ctx),
-            transitionSpec = { (slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                (slideInHorizontally(Motion.enter(Motion.LONG)) { it / 4 } + fadeIn(Motion.enter(Motion.LONG, delayMs = 60))) togetherWith
+                    (slideOutHorizontally(Motion.exit(Motion.MEDIUM)) { -it / 6 } + fadeOut(Motion.exit()))
+            },
             label = "exercise title",
         ) { title ->
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -306,7 +308,7 @@ private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
     if (logged.isEmpty()) return
     AnimatedContent(
         targetState = "Today  " + logged.joinToString("  ") { "✓ " + SetValues(it.weightKg, it.reps).label() },
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+        transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) },
         label = "today's sets",
     ) { text ->
         Text(text, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
@@ -325,7 +327,7 @@ private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
 private fun WorkoutProgress(w: ActiveWorkout) {
     val done = w.items.sumOf { if (it.replacedBy != null) it.logged.size else minOf(it.logged.size, it.plannedSets) }
     val planned = w.items.sumOf { if (it.replacedBy != null) it.logged.size else it.plannedSets }.coerceAtLeast(1)
-    val progress by animateFloatAsState(done.toFloat() / planned, tween(400), label = "workout progress")
+    val progress by animateFloatAsState(done.toFloat() / planned, Motion.move(Motion.LONG + Motion.SHORT), label = "workout progress")
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LinearProgressIndicator(
             progress = { progress },
@@ -346,14 +348,14 @@ private fun WorkoutProgress(w: ActiveWorkout) {
 private fun LogButton(w: ActiveWorkout, onLog: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "log press")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, Motion.press(), label = "log press")
     val loggedCount = w.items.sumOf { it.logged.size }
     val flash = remember { Animatable(0f) }
     var previous by remember { mutableIntStateOf(loggedCount) }
     LaunchedEffect(loggedCount) {
         if (loggedCount > previous) {
             flash.snapTo(1f)
-            flash.animateTo(0f, tween(700))
+            flash.animateTo(0f, Motion.exit(Motion.LONG * 2))
         }
         previous = loggedCount
     }
@@ -369,7 +371,7 @@ private fun LogButton(w: ActiveWorkout, onLog: () -> Unit) {
     ) {
         AnimatedContent(
             targetState = CardText.logButton(w),
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+            transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) },
             label = "log label",
         ) { label -> Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
     }
@@ -389,12 +391,12 @@ private fun PlanOverview(ctx: WorkoutContext, w: ActiveWorkout) {
                 }
                 val statusColor by animateColorAsState(
                     if (item.isDone) GainsColors.Done else MaterialTheme.colorScheme.onSurfaceVariant,
-                    tween(300),
+                    Motion.move(),
                     label = "status colour",
                 )
                 val rowColor by animateColorAsState(
                     if (i == w.current && !w.isComplete) GainsColors.Accent.copy(alpha = 0.12f) else Color.Transparent,
-                    tween(300),
+                    Motion.move(),
                     label = "current row",
                 )
                 Row(Modifier.fillMaxWidth().background(rowColor).padding(horizontal = 16.dp, vertical = 12.dp)) {

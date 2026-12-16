@@ -2,7 +2,6 @@ package com.pavlovus.gains.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -120,8 +119,8 @@ fun Stepper(
                 targetState = value,
                 transitionSpec = {
                     val up = (targetState.toDoubleOrNull() ?: 0.0) >= (initialState.toDoubleOrNull() ?: 0.0)
-                    val enter = slideInVertically(tween(180)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(180))
-                    val exit = slideOutVertically(tween(180)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120))
+                    val enter = slideInVertically(Motion.enter(Motion.MEDIUM)) { if (up) it / 2 else -it / 2 } + fadeIn(Motion.enter(Motion.MEDIUM))
+                    val exit = slideOutVertically(Motion.exit(Motion.MEDIUM)) { if (up) -it / 2 else it / 2 } + fadeOut(Motion.exit())
                     (enter togetherWith exit).using(SizeTransform(clip = false))
                 },
                 label = "stepper value",
