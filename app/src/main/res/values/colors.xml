@@ -3,6 +3,8 @@
     <color name="accent">#FF3D7BFF</color>
     <color name="on_accent">#FFFFFFFF</color>
     <color name="done">#FF2EAD6B</color>
+    <!-- Same as GainsColors.Background in Compose. -->
+    <color name="app_background">#FF0F1115</color>
 
     <!--
         Card buttons sit on their own solid fill, so they read the same whether the lock screen is light,
