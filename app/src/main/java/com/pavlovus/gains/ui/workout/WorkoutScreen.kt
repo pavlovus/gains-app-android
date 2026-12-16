@@ -196,19 +196,25 @@ fun WorkoutContent(
             Button(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
         } else {
             TodaySets(w, onRir = { onAction(WorkoutAction.SetLastRir(it)) })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                val perSide = ctx.exercise(w.currentItem.exerciseId).perSide
                 Stepper(
                     value = formatKg(w.draft.weightKg),
+                    unit = if (perSide) "kg per side · tap to type" else "kg · tap to type",
                     onMinus = { onAction(WorkoutAction.AdjustWeight(-1)) },
                     onPlus = { onAction(WorkoutAction.AdjustWeight(1)) },
-                    label = if (ctx.exercise(w.currentItem.exerciseId).perSide) "kg per side · tap to type" else "kg · tap to type",
+                    decreaseLabel = "Less weight",
+                    increaseLabel = "More weight",
                     onValueClick = onEditWeight,
                 )
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                 Stepper(
                     value = w.draft.reps.toString(),
+                    unit = "reps",
                     onMinus = { onAction(WorkoutAction.AdjustReps(-1)) },
                     onPlus = { onAction(WorkoutAction.AdjustReps(1)) },
-                    label = "reps",
+                    decreaseLabel = "One rep less",
+                    increaseLabel = "One rep more",
                 )
             }
             Button(

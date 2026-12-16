@@ -1,14 +1,16 @@
 package com.pavlovus.gains.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,7 +30,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.pavlovus.gains.R
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -57,29 +60,44 @@ fun GainsTopBar(
     )
 }
 
-/** − value + with large touch targets: used between sets, often with sweaty hands. */
+/**
+ * − value + as one full-width row. Rows stack, so the controls never compete for width: two side-by-side
+ * steppers overflowed on 360 dp phones. The buttons stay 56 dp, well above the 48 dp touch minimum,
+ * because they are used between sets, often with sweaty hands.
+ */
 @Composable
-fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit, label: String, modifier: Modifier = Modifier, onValueClick: (() -> Unit)? = null) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(onClick = onMinus, modifier = Modifier.size(52.dp)) { Text("−", fontSize = 24.sp) }
-        val text = @Composable {
-            Text(
-                value,
-                modifier = Modifier.widthIn(min = 72.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+fun Stepper(
+    value: String,
+    unit: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    decreaseLabel: String,
+    increaseLabel: String,
+    modifier: Modifier = Modifier,
+    onValueClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilledTonalIconButton(onClick = onMinus, modifier = Modifier.size(56.dp).semantics { contentDescription = decreaseLabel }) {
+            Text("−", fontSize = 26.sp)
         }
-        if (onValueClick != null) {
-            androidx.compose.material3.TextButton(onClick = onValueClick) { text() }
-        } else {
-            text()
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .then(if (onValueClick != null) Modifier.clickable(onClickLabel = "Type a value", onClick = onValueClick) else Modifier)
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(52.dp)) { Text("+", fontSize = 24.sp) }
-    }
-    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(56.dp).semantics { contentDescription = increaseLabel }) {
+            Text("+", fontSize = 26.sp)
+        }
     }
 }
 
