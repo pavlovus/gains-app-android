@@ -1,5 +1,10 @@
 package com.pavlovus.gains.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,6 +25,8 @@ import com.pavlovus.gains.ui.plan.PlanEditorScreen
 import com.pavlovus.gains.ui.workout.QuestionsScreen
 import com.pavlovus.gains.ui.workout.ReadinessScreen
 import com.pavlovus.gains.ui.workout.WorkoutScreen
+
+private const val MOTION_MS = 260
 
 object Routes {
     const val CONSENT = "consent"
@@ -56,7 +63,16 @@ fun GainsNavHost(container: AppContainer, openRequest: MainActivity.OpenRequest?
         onOpenHandled()
     }
 
-    NavHost(nav, startDestination = start) {
+    NavHost(
+        navController = nav,
+        startDestination = start,
+        // Material shared-axis X: forward slides in from the right, back reverses it. Short and subtle,
+        // because the app is used between sets and motion must never hold up the next tap.
+        enterTransition = { slideInHorizontally(tween(MOTION_MS)) { it / 5 } + fadeIn(tween(MOTION_MS)) },
+        exitTransition = { slideOutHorizontally(tween(MOTION_MS)) { -it / 5 } + fadeOut(tween(MOTION_MS / 2)) },
+        popEnterTransition = { slideInHorizontally(tween(MOTION_MS)) { -it / 5 } + fadeIn(tween(MOTION_MS)) },
+        popExitTransition = { slideOutHorizontally(tween(MOTION_MS)) { it / 5 } + fadeOut(tween(MOTION_MS / 2)) },
+    ) {
         composable(Routes.CONSENT) {
             ConsentScreen(container) {
                 nav.navigate(Routes.SETUP) { popUpTo(Routes.CONSENT) { inclusive = true } }
