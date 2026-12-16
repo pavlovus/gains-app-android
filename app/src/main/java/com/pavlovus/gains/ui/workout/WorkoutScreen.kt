@@ -46,6 +46,7 @@ import com.pavlovus.gains.domain.Surface
 import com.pavlovus.gains.domain.SwitchKind
 import com.pavlovus.gains.domain.SwitchOption
 import com.pavlovus.gains.domain.WorkoutAction
+import com.pavlovus.gains.domain.WorkoutContext
 import com.pavlovus.gains.domain.formatKg
 import com.pavlovus.gains.domain.label
 import com.pavlovus.gains.ui.GainsColors
@@ -85,60 +86,16 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
             }
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            w.notice?.let {
-                Text(it, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
-            }
-            Text(CardText.title(w, engine.context), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            CardText.hint(w, engine.context, System.currentTimeMillis())?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            if (w.isComplete) {
-                Button(onClick = { confirmEnd = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
-            } else {
-                TodaySets(w, onRir = { dispatch(WorkoutAction.SetLastRir(it)) })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Stepper(
-                        value = formatKg(w.draft.weightKg),
-                        onMinus = { dispatch(WorkoutAction.AdjustWeight(-1)) },
-                        onPlus = { dispatch(WorkoutAction.AdjustWeight(1)) },
-                        label = if (engine.context.exercise(w.currentItem.exerciseId).perSide) "kg per side · tap to type" else "kg · tap to type",
-                        onValueClick = { editingWeight = true },
-                    )
-                    Stepper(
-                        value = w.draft.reps.toString(),
-                        onMinus = { dispatch(WorkoutAction.AdjustReps(-1)) },
-                        onPlus = { dispatch(WorkoutAction.AdjustReps(1)) },
-                        label = "reps",
-                    )
-                }
-                Button(
-                    onClick = { dispatch(WorkoutAction.Log(System.currentTimeMillis(), Surface.APP)) },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) { Text(CardText.logButton(w), style = MaterialTheme.typography.titleMedium) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { engine.openSwitch(Surface.APP) }, modifier = Modifier.weight(1f)) { Text("Switch exercise") }
-                    OutlinedButton(
-                        enabled = w.items.any { it.logged.isNotEmpty() },
-                        onClick = { dispatch(WorkoutAction.UndoLast) },
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Undo last set") }
-                }
-            }
-
-            SectionTitle("Today's plan")
-            PlanOverview(container, w)
-            Text(
-                "Lock the phone between sets: this card is on the lock screen too.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 24.dp),
-            )
-        }
+        WorkoutContent(
+            w = w,
+            ctx = engine.context,
+            nowMillis = System.currentTimeMillis(),
+            onAction = ::dispatch,
+            onOpenSwitch = { engine.openSwitch(Surface.APP) },
+            onEnd = { confirmEnd = true },
+            onEditWeight = { editingWeight = true },
+            modifier = Modifier.padding(padding),
+        )
     }
 
     w.switchOptions?.let { options ->
@@ -211,6 +168,74 @@ fun WorkoutScreen(container: AppContainer, openSwitch: Boolean, onBack: () -> Un
     }
 }
 
+/** The workout card in the app, stateless so it can be previewed and screenshot-tested. */
+@Composable
+fun WorkoutContent(
+    w: ActiveWorkout,
+    ctx: WorkoutContext,
+    nowMillis: Long,
+    onAction: (WorkoutAction) -> Unit,
+    onOpenSwitch: () -> Unit,
+    onEnd: () -> Unit,
+    onEditWeight: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        w.notice?.let {
+            Text(it, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
+        }
+        Text(CardText.title(w, ctx), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        CardText.hint(w, ctx, nowMillis)?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        if (w.isComplete) {
+            Button(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
+        } else {
+            TodaySets(w, onRir = { onAction(WorkoutAction.SetLastRir(it)) })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Stepper(
+                    value = formatKg(w.draft.weightKg),
+                    onMinus = { onAction(WorkoutAction.AdjustWeight(-1)) },
+                    onPlus = { onAction(WorkoutAction.AdjustWeight(1)) },
+                    label = if (ctx.exercise(w.currentItem.exerciseId).perSide) "kg per side · tap to type" else "kg · tap to type",
+                    onValueClick = onEditWeight,
+                )
+                Stepper(
+                    value = w.draft.reps.toString(),
+                    onMinus = { onAction(WorkoutAction.AdjustReps(-1)) },
+                    onPlus = { onAction(WorkoutAction.AdjustReps(1)) },
+                    label = "reps",
+                )
+            }
+            Button(
+                onClick = { onAction(WorkoutAction.Log(System.currentTimeMillis(), Surface.APP)) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(CardText.logButton(w), style = MaterialTheme.typography.titleMedium) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenSwitch, modifier = Modifier.weight(1f)) { Text("Switch exercise") }
+                OutlinedButton(
+                    enabled = w.items.any { it.logged.isNotEmpty() },
+                    onClick = { onAction(WorkoutAction.UndoLast) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Undo last set") }
+            }
+        }
+
+        SectionTitle("Today's plan")
+        PlanOverview(ctx, w)
+        Text(
+            "Lock the phone between sets: this card is on the lock screen too.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 24.dp),
+        )
+    }
+}
+
 /** Today's sets in the "done" colour, and an optional reps-in-reserve answer for the last one (R9). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -232,11 +257,11 @@ private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
 }
 
 @Composable
-private fun PlanOverview(container: AppContainer, w: ActiveWorkout) {
+private fun PlanOverview(ctx: WorkoutContext, w: ActiveWorkout) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(vertical = 4.dp)) {
             w.items.forEachIndexed { i, item ->
-                val name = container.engine.context.exercise(item.exerciseId).name
+                val name = ctx.exercise(item.exerciseId).name
                 val status = when {
                     item.replacedBy != null -> "replaced"
                     item.isDone -> "done ✓"
