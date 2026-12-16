@@ -41,8 +41,8 @@ data class Exercise(
 
 enum class Readiness { NORMAL, LOW }
 
-/** Where an interaction came from; kept with logged sets and events for the field test. */
-enum class Surface { LOCK_SCREEN, APP }
+/** Where an interaction came from: the workout card (lock screen or shade) or the app. Kept for the field test. */
+enum class Surface { CARD, APP }
 
 @Serializable
 data class LoggedSet(

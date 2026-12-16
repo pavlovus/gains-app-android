@@ -11,7 +11,7 @@ import org.junit.Test
 class WorkoutReducerTest {
 
     private var clock = 0L
-    private fun log(surface: Surface = Surface.LOCK_SCREEN) = Log(++clock, surface)
+    private fun log(surface: Surface = Surface.CARD) = Log(++clock, surface)
 
     private val history = FakeContext(
         mapOf(
