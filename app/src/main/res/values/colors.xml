@@ -3,6 +3,18 @@
     <color name="accent">#FF3D7BFF</color>
     <color name="on_accent">#FFFFFFFF</color>
     <color name="done">#FF2EAD6B</color>
-    <color name="quiet_bg">#332F3A4A</color>
-    <color name="quiet_text">#FF8A94A6</color>
+
+    <!--
+        Card buttons sit on their own solid fill, so they read the same whether the lock screen is light,
+        dark or Samsung's translucent card. Text-on-fill contrast is at least 5.4:1 in both themes (WCAG AA asks 4.5:1);
+        values-night holds the dark-theme pair.
+    -->
+    <color name="tonal_bg">#FFDDE6FF</color>
+    <color name="tonal_text">#FF1D4ED8</color>
+    <color name="finish_bg">#FFFFE2DB</color>
+    <color name="finish_text">#FFB42318</color>
+    <color name="option_bg">#FFEEF0F4</color>
+    <color name="option_text">#FF1B1F27</color>
+    <color name="ripple">#33000000</color>
+    <color name="ripple_on_accent">#40FFFFFF</color>
 </resources>

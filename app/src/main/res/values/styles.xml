@@ -23,9 +23,17 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="Gains.CardButton.Quiet">
-        <item name="android:background">@drawable/bg_button_quiet</item>
-        <item name="android:textColor">@color/quiet_text</item>
+    <!-- Secondary actions: a tonal fill in the accent hue, one step below the filled Log button. -->
+    <style name="Gains.CardButton.Tonal">
+        <item name="android:background">@drawable/bg_button_tonal</item>
+        <item name="android:textColor">@color/tonal_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- End gets a warm tone of its own, so it is not mistaken for Switch next to it. -->
+    <style name="Gains.CardButton.Finish" parent="Gains.CardButton.Tonal">
+        <item name="android:background">@drawable/bg_button_finish</item>
+        <item name="android:textColor">@color/finish_text</item>
     </style>
 
     <style name="Gains.CardButton.Step">
@@ -33,9 +41,10 @@
         <item name="android:layout_height">36dp</item>
         <item name="android:paddingStart">0dp</item>
         <item name="android:paddingEnd">0dp</item>
-        <item name="android:background">@drawable/bg_button_quiet</item>
-        <item name="android:textColor">@color/quiet_text</item>
+        <item name="android:background">@drawable/bg_button_tonal</item>
+        <item name="android:textColor">@color/tonal_text</item>
         <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="Gains.CardButton.Option">
@@ -43,8 +52,8 @@
         <item name="android:layout_height">36dp</item>
         <item name="android:layout_marginTop">4dp</item>
         <item name="android:gravity">center_vertical|start</item>
-        <item name="android:background">@drawable/bg_button_quiet</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:background">@drawable/bg_button_option</item>
+        <item name="android:textColor">@color/option_text</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
     </style>

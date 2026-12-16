@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A ripple, so a tap on the lock screen shows it landed before the card redraws. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/option_bg" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</ripple>

@@ -88,7 +88,7 @@
 
         <Button
             android:id="@+id/switch_exercise"
-            style="@style/Gains.CardButton.Quiet"
+            style="@style/Gains.CardButton.Tonal"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginStart="6dp"
@@ -96,7 +96,7 @@
 
         <Button
             android:id="@+id/end"
-            style="@style/Gains.CardButton.Quiet"
+            style="@style/Gains.CardButton.Finish"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginStart="6dp"

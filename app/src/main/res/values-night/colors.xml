@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tonal_bg">#FF243556</color>
+    <color name="tonal_text">#FFBFD3FF</color>
+    <color name="finish_bg">#FF4A2620</color>
+    <color name="finish_text">#FFFFB4A6</color>
+    <color name="option_bg">#FF2C313B</color>
+    <color name="option_text">#FFF1F3F7</color>
+    <color name="ripple">#40FFFFFF</color>
+</resources>
