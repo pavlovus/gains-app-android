@@ -1,5 +1,17 @@
 package com.pavlovus.gains.ui.workout
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -256,12 +268,21 @@ fun WorkoutContent(
         ) { title ->
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
-        CardText.hint(w, ctx, nowMillis)?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AnimatedContent(
+            targetState = CardText.hint(w, ctx, nowMillis),
+            transitionSpec = {
+                (fadeIn(Motion.enter(Motion.LONG, delayMs = 60)) togetherWith fadeOut(Motion.exit())).using(SizeTransform(clip = false))
+            },
+            label = "hint",
+        ) { hint ->
+            if (hint != null) {
+                Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
 
+        ConfirmCompletion(w.isComplete)
         if (w.isComplete) {
-            GainsButton(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
+            WorkoutDone(onEnd)
         } else {
             TodaySets(w, onRir = { onAction(WorkoutAction.SetLastRir(it)) })
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -312,13 +333,14 @@ fun WorkoutContent(
 @Composable
 private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
     val logged = w.currentItem.logged
+    // Sets already there when the screen opens just show; only the ones logged while watching pop in.
+    val shownAtOpen = remember(w.current) { logged.size }
     if (logged.isEmpty()) return
-    AnimatedContent(
-        targetState = "Today  " + logged.joinToString("  ") { "✓ " + SetValues(it.weightKg, it.reps).label() },
-        transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) },
-        label = "today's sets",
-    ) { text ->
-        Text(text, color = GainsColors.Done, fontWeight = FontWeight.SemiBold)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Today", color = GainsColors.Done, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp, end = 2.dp))
+        logged.forEachIndexed { index, set ->
+            key(index) { SetPill(SetValues(set.weightKg, set.reps).label(), animate = index >= shownAtOpen) }
+        }
     }
     val last = logged.last()
     val tick = rememberSelectionTick()
@@ -330,21 +352,104 @@ private fun TodaySets(w: ActiveWorkout, onRir: (Int?) -> Unit) {
     }
 }
 
+/** One set logged today, in the "done" colour. A new one pops in, so the log is confirmed at a glance (PR4). */
+@Composable
+private fun SetPill(label: String, animate: Boolean) {
+    val scale = remember { Animatable(if (animate) 0.6f else 1f) }
+    val alpha = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        launch { alpha.animateTo(1f, Motion.enter()) }
+        scale.animateTo(1f, Motion.pop())
+    }
+    Text(
+        "✓ $label",
+        color = GainsColors.Done,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = alpha.value
+            }
+            .background(GainsColors.Done.copy(alpha = 0.14f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
+}
+
+/** The last set of the plan is a moment worth marking: one confirming haptic, only on the transition. */
+@Composable
+private fun ConfirmCompletion(complete: Boolean) {
+    val haptics = LocalHapticFeedback.current
+    var wasComplete by remember { mutableStateOf(complete) }
+    LaunchedEffect(complete) {
+        if (complete && !wasComplete) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        wasComplete = complete
+    }
+}
+
+/** Shown once every planned set is logged: a check that pops in, and the one action left. */
+@Composable
+private fun WorkoutDone(onEnd: () -> Unit) {
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, Motion.pop()) }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier
+                .size(96.dp)
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                    alpha = pop.value.coerceIn(0f, 1f)
+                }
+                .background(GainsColors.Done.copy(alpha = 0.16f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = GainsColors.Done, modifier = Modifier.size(52.dp))
+        }
+        Text(
+            "Ending saves the workout to history and asks three quick questions.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        GainsButton(onClick = onEnd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("End workout") }
+    }
+}
+
 /** Sets done out of sets planned, across the whole workout. */
 @Composable
 private fun WorkoutProgress(w: ActiveWorkout) {
     val done = w.items.sumOf { if (it.replacedBy != null) it.logged.size else minOf(it.logged.size, it.plannedSets) }
     val planned = w.items.sumOf { if (it.replacedBy != null) it.logged.size else it.plannedSets }.coerceAtLeast(1)
     val progress by animateFloatAsState(done.toFloat() / planned, Motion.move(Motion.LONG + Motion.SHORT), label = "workout progress")
+    val color by animateColorAsState(if (w.isComplete) GainsColors.Done else GainsColors.Accent, Motion.move(Motion.LONG), label = "progress colour")
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-            color = if (w.isComplete) GainsColors.Done else GainsColors.Accent,
+            color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             drawStopIndicator = {},
         )
-        Text("$done of $planned sets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row {
+            // The count rolls up like the steppers, so each logged set visibly moves it.
+            AnimatedContent(
+                targetState = done,
+                transitionSpec = {
+                    val up = targetState > initialState
+                    (slideInVertically(Motion.enter()) { if (up) it else -it } + fadeIn(Motion.enter())) togetherWith
+                        (slideOutVertically(Motion.exit()) { if (up) -it else it } + fadeOut(Motion.exit()))
+                },
+                label = "sets done",
+            ) { count ->
+                Text("$count", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(" of $planned sets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
