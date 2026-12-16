@@ -1,5 +1,11 @@
 package com.pavlovus.gains.ui.workout
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.key
@@ -548,18 +554,24 @@ private fun SwitchSheet(
 
 @Composable
 private fun WeightDialog(initial: Double, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
-    var text by remember { mutableStateOf(formatKg(initial)) }
-    val value = text.replace(',', '.').toDoubleOrNull()
+    // Opens focused with the number selected, so typing replaces it straight away; Done on the keyboard saves.
+    val start = formatKg(initial)
+    var field by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
+    val value = field.text.replace(',', '.').toDoubleOrNull()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Weight") },
         text = {
             OutlinedTextField(
-                value = text,
-                onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' }.take(6) },
+                value = field,
+                onValueChange = { v -> field = v.copy(text = v.text.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) },
                 suffix = { Text("kg") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { value?.let(onSave) }),
+                modifier = Modifier.focusRequester(focus),
             )
         },
         confirmButton = { TextButton(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Set") } },

@@ -1,5 +1,16 @@
 package com.pavlovus.gains.ui.plan
 
+import com.pavlovus.gains.ui.rememberSelectionTick
+import com.pavlovus.gains.ui.Motion
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import com.pavlovus.gains.ui.staggered
 import com.pavlovus.gains.ui.rememberStagger
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +68,8 @@ import com.pavlovus.gains.ui.GainsButton
 import com.pavlovus.gains.ui.GainsTopBar
 import kotlinx.coroutines.launch
 
+private const val MAX_SETS = 10
+
 private data class EditableItem(val exerciseId: String, val sets: Int = 3, val weight: String = "", val reps: String = "")
 
 @Composable
@@ -64,6 +77,8 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
     var name by remember { mutableStateOf("") }
     val items = remember { mutableStateListOf<EditableItem>() }
     var picking by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val tick = rememberSelectionTick()
     var loaded by remember { mutableStateOf(planId == 0L) }
     var createdAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
@@ -89,7 +104,7 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
         topBar = {
             GainsTopBar(if (planId == 0L) "New workout" else "Edit workout", onBack = onDone) {
                 if (planId != 0L) {
-                    TextButton(onClick = { scope.launch { container.db.plans().delete(planId); onDone() } }) { Text("Delete") }
+                    TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
                 }
             }
         },
@@ -127,6 +142,7 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                     onValueChange = { name = it },
                     label = { Text("Name, e.g. Chest & triceps") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -156,9 +172,23 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                             IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Filled.Close, "Remove") }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { items[index] = item.copy(sets = (item.sets - 1).coerceAtLeast(1)) }) { Text("−") }
-                            Text("${item.sets} sets")
-                            OutlinedButton(onClick = { items[index] = item.copy(sets = (item.sets + 1).coerceAtMost(10)) }) { Text("+") }
+                            OutlinedButton(
+                                enabled = item.sets > 1,
+                                onClick = { tick(); items[index] = item.copy(sets = item.sets - 1) },
+                            ) { Text("−") }
+                            AnimatedContent(
+                                targetState = item.sets,
+                                transitionSpec = {
+                                    val up = targetState > initialState
+                                    (slideInVertically(Motion.enter()) { if (up) it else -it } + fadeIn(Motion.enter())) togetherWith
+                                        (slideOutVertically(Motion.exit()) { if (up) -it else it } + fadeOut(Motion.exit()))
+                                },
+                                label = "planned sets",
+                            ) { sets -> Text("$sets sets", fontWeight = FontWeight.SemiBold) }
+                            OutlinedButton(
+                                enabled = item.sets < MAX_SETS,
+                                onClick = { tick(); items[index] = item.copy(sets = item.sets + 1) },
+                            ) { Text("+") }
                         }
                         Row(Modifier.padding(end = 12.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
@@ -186,6 +216,24 @@ fun PlanEditorScreen(container: AppContainer, planId: Long, onDone: () -> Unit) 
                 OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().animateItem()) { Text("+ Add exercise") }
             }
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete \"${name.ifBlank { "this workout" }}\"?") },
+            text = { Text("The plan is removed. Sets you already logged stay in history.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch {
+                        container.db.plans().delete(planId)
+                        onDone()
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep") } },
+        )
     }
 
     if (picking) {
